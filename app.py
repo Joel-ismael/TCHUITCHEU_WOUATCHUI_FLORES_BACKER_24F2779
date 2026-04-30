@@ -184,14 +184,12 @@ def show_app_content():
         st.header("📊 Rapports Logistiques")
         df = pd.read_sql_query('SELECT * FROM fleet WHERE user_email=?', conn, params=(u_email,))
         if not df.empty:
-            # Métriques rapides
             m1, m2, m3 = st.columns(3)
             m1.metric("Missions", len(df))
             m2.metric("Budget Carburant", f"{df['cout_carburant'].sum():,.0f} FCFA")
             m3.metric("Tonnage Total", f"{df['charge_utile'].sum():,.1f} T")
             
             st.divider()
-            # Graphiques
             col1, col2 = st.columns(2)
             with col1:
                 st.subheader("🎯 Pourcentage par Statut (Charge)")
@@ -203,30 +201,41 @@ def show_app_content():
                 st.plotly_chart(fig_bar, use_container_width=True)
             
             st.divider()
-            # TABLEAU COMPLET DES DONNÉES
             st.subheader("📋 Tableau récapitulatif de toutes les données")
             st.dataframe(df.drop(columns=['user_email']), use_container_width=True)
         else:
             st.info("Aucune donnée enregistrée.")
 
     elif menu == "🛠️ Gestion & Modif":
-        st.header("🛠️ Modification d'Enregistrement")
+        st.header("🛠️ Modification et Suppression d'Enregistrement")
         df = pd.read_sql_query('SELECT * FROM fleet WHERE user_email=?', conn, params=(u_email,))
         if not df.empty:
             edit_id = st.selectbox("Sélectionner l'ID de la mission", df['id'].tolist())
             row = df[df['id'] == edit_id].iloc[0]
-            with st.form("edit_form"):
+            
+            with st.form("edit_delete_form"):
                 u_immat = st.text_input("Immatriculation", value=row['immatriculation'])
                 u_statut = st.selectbox("Priorité", ["Normal", "Urgent", "Priorité Haute"], 
                                          index=["Normal", "Urgent", "Priorité Haute"].index(row['statut_mission']))
                 u_cout = st.number_input("Coût Carburant", value=float(row['cout_carburant']))
-                if st.form_submit_button("Mettre à jour"):
+                
+                col_btn1, col_btn2 = st.columns(2)
+                
+                if col_btn1.form_submit_button("💾 Mettre à jour"):
                     c.execute('UPDATE fleet SET immatriculation=?, statut_mission=?, cout_carburant=? WHERE id=?', 
                              (u_immat, u_statut, u_cout, edit_id))
                     conn.commit()
+                    st.success("Donnée mise à jour avec succès !")
+                    st.rerun()
+                
+                # NOUVELLE FONCTIONNALITÉ : SUPPRIMER UNE DONNÉE SPÉCIFIQUE
+                if col_btn2.form_submit_button("🗑️ Supprimer définitivement"):
+                    c.execute('DELETE FROM fleet WHERE id=?', (edit_id,))
+                    conn.commit()
+                    st.warning(f"Donnée ID {edit_id} supprimée avec succès !")
                     st.rerun()
         else:
-            st.info("Rien à modifier.")
+            st.info("Rien à modifier ou supprimer.")
 
 if __name__ == "__main__":
     main()
